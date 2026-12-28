@@ -1,0 +1,145 @@
+
+/* General styling */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background-color: #f8fafc;
+    color: #172554;
+    font-family: Arial, sans-serif;
+}
+
+
+/* Navigation Bar */
+
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    padding: 15px 50px;
+
+    background-color: white;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.logo h2 {
+    color: #2563eb;
+}
+
+.nav-links {
+    display: flex;
+    gap: 25px;
+}
+
+.nav-links a {
+    text-decoration: none;
+    color: #334155;
+}
+
+
+/* Search Section */
+
+.hero {
+    text-align: center;
+    padding: 80px 20px;
+}
+
+.hero h1 {
+    font-size: 38px;
+}
+
+.hero p {
+    color: #64748b;
+}
+
+.search-box {
+    margin: 30px auto;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.search-box input {
+    width: 450px;
+    padding: 15px;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+button {
+    padding: 12px 22px;
+
+    background-color: #2563eb;
+    color: white;
+
+    border: none;
+    border-radius: 8px;
+
+    cursor: pointer;
+}
+
+
+/* Filters */
+
+.filters {
+    padding: 20px 50px;
+}
+
+select {
+    padding: 10px;
+    margin: 10px;
+
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+
+/* Problems */
+
+.problems {
+    padding: 20px 50px;
+}
+
+.problem-card {
+    background-color: white;
+
+    padding: 20px;
+    margin: 15px 0;
+
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.problem-card span {
+    color: #16a34a;
+    font-weight: bold;
+}
+/* Problem Grid */
+
+.problem-grid {
+    display: grid;
+
+    grid-template-columns: repeat(3, 1fr);
+
+    gap: 20px;
+}
+@media (max-width: 900px) {
+
+    .problem-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .problem-grid {
+        grid-template-columns: 1fr;
+    }
+
+}
