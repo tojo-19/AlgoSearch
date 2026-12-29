@@ -1,97 +1,180 @@
 
+const tokenize = (text = "") =>
+    text.toLowerCase().match(/[a-z0-9]+/g) || [];
+
 export function buildSearchIndex(problems) {
-  const invertedIndex = new Map();
-  const problemById = new Map();
-  const searchableData = new Map();
+    const invertedIndex = new Map();
+    const problemById = new Map();
+    const searchableData = new Map();
 
-  for (const problem of problems) {
-    problemById.set(problem.id, problem);
+    problems.forEach((problem, position) => {
+        const id = problem.id ?? `${problem.platform}-${position}`;
 
-    const title = problem.title.toLowerCase();
-    const tags = (problem.tags || []).map(tag => tag.toLowerCase());
-    const platform = problem.platform.toLowerCase();
+        const title = String(problem.title || "").toLowerCase();
+        const tags = (problem.tags || []).map(tag =>
+            String(tag).toLowerCase()
+        );
+        const platform = String(problem.platform || "").toLowerCase();
 
-    const text = [title, platform, ...tags].join(" ");
-    const words = new Set(text.match(/[a-z0-9]+/g) || []);
+        const tagText = tags.join(" ");
+        const fullText = `${title} ${tagText} ${platform}`;
 
-    searchableData.set(problem.id, {
-      title,
-      tags,
-      platform,
-      words
+        const record = {
+            ...problem,
+            _searchId: id,
+            _title: title,
+            _tags: tags,
+            _platform: platform,
+            _fullText: fullText,
+            _titleTokens: tokenize(title),
+            _tagTokens: tokenize(tagText),
+            _platformTokens: tokenize(platform)
+        };
+
+        problemById.set(id, record);
+        searchableData.set(id, record);
+
+        const uniqueTokens = new Set(tokenize(fullText));
+
+        uniqueTokens.forEach(token => {
+            if (!invertedIndex.has(token)) {
+                invertedIndex.set(token, new Set());
+            }
+
+            invertedIndex.get(token).add(id);
+        });
     });
 
-    for (const word of words) {
-      if (!invertedIndex.has(word)) {
-        invertedIndex.set(word, new Set());
-      }
-
-      invertedIndex.get(word).add(problem.id);
-    }
-  }
-
-  return { invertedIndex, problemById, searchableData };
+    return {
+        invertedIndex,
+        problemById,
+        searchableData
+    };
 }
 
 export function searchProblems(query, index) {
-  const normalizedQuery = query.toLowerCase().trim();
-  const words = normalizedQuery.match(/[a-z0-9]+/g) || [];
+    const { invertedIndex, searchableData } = index;
 
-  const { invertedIndex, problemById, searchableData } = index;
+    if (!query || !query.trim()) {
+    return Array.from(searchableData.values()).map(problem => {
+        const {
+            _searchId,
+            _title,
+            _tags,
+            _platform,
+            _fullText,
+            _titleTokens,
+            _tagTokens,
+            _platformTokens,
+            ...originalProblem
+        } = problem;
 
-  if (words.length === 0) {
-    return [...problemById.values()];
-  }
-
-  let candidateIds = null;
-
-  for (const word of words) {
-    const matches = new Set();
-
-    for (const [indexedWord, ids] of invertedIndex) {
-      if (indexedWord.includes(word)) {
-        for (const id of ids) {
-          matches.add(id);
-        }
-      }
-    }
-
-    if (candidateIds === null) {
-      candidateIds = matches;
-    } else {
-      candidateIds = new Set(
-        [...candidateIds].filter(id => matches.has(id))
-      );
-    }
-
-    if (candidateIds.size === 0) {
-      return [];
-    }
-  }
-
-  const results = [];
-
-  for (const id of candidateIds) {
-    const problem = problemById.get(id);
-    const data = searchableData.get(id);
-
-    let score = 0;
-
-    for (const word of words) {
-      if (data.title === normalizedQuery) score += 20;
-      else if (data.title.startsWith(word)) score += 10;
-      else if (data.title.includes(word)) score += 5;
-
-      if (data.tags.some(tag => tag === word)) score += 8;
-      else if (data.tags.some(tag => tag.includes(word))) score += 4;
-
-      if (data.platform.includes(word)) score += 2;
-    }
-
-    results.push({ problem, score });
-  }
-
-  results.sort((a, b) => b.score - a.score);
-
-  return results.map(result => result.problem);
+        return originalProblem;
+    });
 }
+    const normalizedQuery = query.toLowerCase().trim();
+
+    // Extract quoted phrases, e.g. "binary search".
+    const phrases = [];
+    const remainingQuery = normalizedQuery.replace(
+        /"([^"]+)"/g,
+        (_, phrase) => {
+            if (phrase.trim()) phrases.push(phrase.trim());
+            return " ";
+        }
+    );
+
+    const queryWords = tokenize(remainingQuery);
+    const allProblems = Array.from(searchableData.values());
+
+    // Quoted phrases must appear as continuous text in the title,
+    // tags, or platform.
+    let candidates = allProblems.filter(problem =>
+        phrases.every(phrase => problem._fullText.includes(phrase))
+    );
+
+    // Every unquoted search word must also match.
+    for (const word of queryWords) {
+        const matchingIds = new Set();
+
+        for (const [indexedWord, ids] of invertedIndex.entries()) {
+            if (
+                indexedWord === word ||
+                indexedWord.startsWith(word) ||
+                indexedWord.includes(word)
+            ) {
+                ids.forEach(id => matchingIds.add(id));
+            }
+        }
+
+        candidates = candidates.filter(problem =>
+            matchingIds.has(problem._searchId)
+        );
+    }
+
+    // Score the remaining candidates.
+    const scoredResults = candidates.map(problem => {
+        let score = 0;
+
+        const title = problem._title;
+        const tags = problem._tags;
+        const platform = problem._platform;
+
+        if (title === normalizedQuery) score += 150;
+        else if (title.startsWith(normalizedQuery)) score += 100;
+        else if (title.includes(normalizedQuery)) score += 75;
+
+        phrases.forEach(phrase => {
+            if (title.includes(phrase)) score += 100;
+            else if (tags.some(tag => tag.includes(phrase))) score += 60;
+            else if (platform.includes(phrase)) score += 30;
+        });
+
+        queryWords.forEach(word => {
+            if (problem._titleTokens.includes(word)) {
+                score += 25;
+            } else if (
+                problem._titleTokens.some(token => token.includes(word))
+            ) {
+                score += 15;
+            }
+
+            if (problem._tagTokens.includes(word)) {
+                score += 20;
+            } else if (
+                problem._tagTokens.some(token => token.includes(word))
+            ) {
+                score += 10;
+            }
+
+            if (problem._platformTokens.includes(word)) {
+                score += 8;
+            }
+        });
+
+        const solvedCount = Number(problem.solvedCount) || 0;
+        score += Math.min(solvedCount / 10000, 5);
+
+        return { problem, score };
+    });
+
+    scoredResults.sort((a, b) => b.score - a.score);
+
+    // Remove internal search fields before returning results.
+    return scoredResults.map(({ problem }) => {
+        const {
+            _searchId,
+            _title,
+            _tags,
+            _platform,
+            _fullText,
+            _titleTokens,
+            _tagTokens,
+            _platformTokens,
+            ...originalProblem
+        } = problem;
+
+        return originalProblem;
+    });
+}
+
