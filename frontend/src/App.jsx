@@ -5,9 +5,10 @@ import Navbar from "./components/Navbar";
 import SearchBar from "./components/SearchBar";
 import Filters from "./components/Filters";
 import ProblemCard from "./components/ProblemCard";
-
+import Contests from "./pages/Contests";
 import sampleProblems from "./data/problems";
-
+import icpcProblems from "./data/icpcProblems";
+import Hackathons from "./pages/Hackathons";
 import {
     buildSearchIndex,
     searchProblems
@@ -46,7 +47,15 @@ useEffect(() => {
     async function loadProblems() {
         setLoading(true);
 
-        const result = await fetchAllProblems(sampleProblems);
+        const result = await fetchAllProblems([
+    ...sampleProblems,
+    ...icpcProblems.map(problem => ({
+        ...problem,
+        platform: "ICPC",
+        rating: null,
+        difficulty: "Unknown"
+    }))
+]);
 
         setProblems(result.problems);
         setError(result.errors.join(" "));
@@ -234,7 +243,8 @@ const suggestions = useMemo(() => {
                 </section>
 
                 <ICPCArchive />
-
+                <Contests />
+                <Hackathons />
             </main>
 
         </div>

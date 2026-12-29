@@ -41,6 +41,7 @@ function Filters({
                     <option value="CodeChef">CodeChef</option>
                     <option value="AtCoder">AtCoder</option>
                     <option value="CSES">CSES</option>
+                    <option value="ICPC">ICPC</option>
                 </select>
             </div>
 
